@@ -1,4 +1,5 @@
 import type { Config } from "@netlify/functions";
+import { getStore } from "@netlify/blobs";
 import { getToken } from "../lib/instagram.mts";
 
 type Media = {
@@ -19,9 +20,28 @@ const albumImage = (m: Media) => {
   return photo ?? kids[0]?.thumbnail_url ?? m.media_url;
 };
 
+// Last good feed, kept in Blobs so the site still shows real work if Instagram
+// errors or is slow (instead of falling back to the sample stock photos).
+const lastGood = async () => {
+  try { return ((await getStore("instagram").get("last-feed", { type: "json" })) as { posts?: unknown[] } | null)?.posts ?? []; } catch { return []; }
+};
+const fromBackup = async (error: string) => {
+  const posts = await lastGood();
+  return Response.json({ posts, error, backup: true }, { status: posts.length ? 200 : 502, headers: { "Cache-Control": "no-store" } });
+};
+
 export default async () => {
+  try {
+    return await live();
+  } catch (e) {
+    console.error("Instagram feed failed", e);
+    return fromBackup(String(e));
+  }
+};
+
+const live = async () => {
   const token = await getToken();
-  if (!token) return Response.json({ posts: [], error: "No INSTAGRAM_ACCESS_TOKEN set" }, { headers: { "Cache-Control": "no-store" } });
+  if (!token) return fromBackup("No INSTAGRAM_ACCESS_TOKEN set");
 
   // Fetch every post (page through the API), capped as a safety limit.
   const MAX_POSTS = 500;
@@ -33,20 +53,21 @@ export default async () => {
     ? new URL(`https://graph.facebook.com/v23.0/${igUserId}/media`)
     : new URL("https://graph.instagram.com/me/media");
   first.searchParams.set("fields", "id,caption,media_type,media_url,thumbnail_url,permalink,children{media_type,media_url,thumbnail_url}");
-  first.searchParams.set("limit", "100");
+  first.searchParams.set("limit", "50");
   first.searchParams.set("access_token", token);
   let next: string | undefined = first.toString();
 
-  while (next && data.length < MAX_POSTS) {
-    const res = await fetch(next);
+  // Stay well inside Netlify's function time limit: stop paging after ~6s.
+  const started = Date.now();
+  while (next && data.length < MAX_POSTS && (data.length === 0 || Date.now() - started < 6000)) {
+    const res = await fetch(next, { signal: AbortSignal.timeout(7000) });
     if (!res.ok) {
       const body = await res.text();
       console.error("Instagram API error", res.status, body);
       if (data.length) break;
       let error = `Instagram API ${res.status}`;
       try { error += ": " + (JSON.parse(body)?.error?.message ?? ""); } catch {}
-      const kind = token.slice(0, 4);
-      return Response.json({ posts: [], error, tokenType: kind }, { status: 502, headers: { "Cache-Control": "no-store" } });
+      return fromBackup(error);
     }
     const page = (await res.json()) as { data?: Media[]; paging?: { next?: string } };
     data.push(...(page.data ?? []));
@@ -63,6 +84,9 @@ export default async () => {
       permalink: m.permalink,
     }))
     .filter((p) => p.image);
+
+  if (!posts.length) return fromBackup("Instagram returned no posts");
+  try { await getStore("instagram").setJSON("last-feed", { posts, savedAt: new Date().toISOString() }); } catch (e) { console.error("Could not save backup feed", e); }
 
   return Response.json(
     { posts },

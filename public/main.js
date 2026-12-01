@@ -124,9 +124,22 @@
   const LAYOUT = ["tile--tall", "", "", "tile--wide", "", "tile--tall", "", "", "", "", "tile--wide"];
   const esc = (str) => str.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // One shared Instagram request for Work, Films, Drone and BTS.
-  window.igFeed = window.igFeed || fetch("/api/instagram").then((r) => (r.ok ? r.json() : { posts: [] })).catch(() => ({ posts: [] }));
-  window.igFeed
-    .then(({ posts }) => {
+  // Last good feed saved on this device, so repeat visits show real work instantly.
+  const CACHE_KEY = "igFeed:v1";
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); } catch {}
+  window.igFeed = window.igFeed || fetch("/api/instagram")
+    .then((r) => (r.ok ? r.json() : { posts: [] }))
+    .catch(() => ({ posts: [] }))
+    .then((d) => {
+      if (d.posts && d.posts.length) { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ posts: d.posts })); } catch {} return d; }
+      return cached && cached.posts ? cached : d;
+    });
+  // Hide the sample photos while the real feed loads; show them only if it fails.
+  grid.classList.add("grid--loading");
+  const reveal = () => grid.classList.remove("grid--loading");
+  setTimeout(reveal, 8000);
+  const renderWork = ({ posts }) => {
       const shoots = (posts || [])
         .filter((p) => !p.video && !/#bts\b/i.test(p.caption))
         .map((p) => ({ ...p, cat: CATS.find(([, re]) => re.test(p.caption)) }))
@@ -153,8 +166,10 @@
       window.addEventListener("resize", sizeRot);
       grid.querySelectorAll("img").forEach((img) => img.addEventListener("load", sizeRot, { once: true }));
       grid.querySelectorAll(".tile").forEach((t) => { t.classList.add("sr"); io.observe(t); });
-    })
-    .catch(() => {});
+      reveal();
+  };
+  if (cached && cached.posts && cached.posts.length) renderWork(cached);
+  window.igFeed.then(renderWork).catch(() => {}).finally(reveal);
 
   // Enquiry form: inline validation, then AJAX submit to Netlify Forms
   const form = document.querySelector("form[name='enquiry']");
