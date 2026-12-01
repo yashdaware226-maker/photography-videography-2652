@@ -612,3 +612,6 @@ section { position: relative; }
 .lightbox__cap[hidden] { display: none; }
 .lightbox__cap { margin: 0; max-width: min(90vw, 760px); text-align: center; font-family: var(--display); font-style: italic; font-size: clamp(1rem, 2.2vw, 1.3rem); color: var(--cream); line-height: 1.4; }
 .lightbox__cap span { display: block; margin-top: .4rem; font-family: var(--mono); font-style: normal; font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--marigold); }
+
+/* While the Instagram feed loads, don't flash the sample photos. */
+.grid--loading .tile:not(.tile--ig) { visibility: hidden; }
