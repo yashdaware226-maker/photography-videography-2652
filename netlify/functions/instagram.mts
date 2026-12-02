@@ -30,16 +30,16 @@ const fromBackup = async (error: string) => {
   return Response.json({ posts, error, backup: true }, { status: posts.length ? 200 : 502, headers: { "Cache-Control": "no-store" } });
 };
 
-export default async () => {
+export default async (req: Request) => {
   try {
-    return await live();
+    return await live(new URL(req.url).searchParams.get("debug") === "bts");
   } catch (e) {
     console.error("Instagram feed failed", e);
     return fromBackup(String(e));
   }
 };
 
-const live = async () => {
+const live = async (debug = false) => {
   const token = await getToken();
   if (!token) return fromBackup("No INSTAGRAM_ACCESS_TOKEN set");
 
@@ -72,6 +72,18 @@ const live = async () => {
     const page = (await res.json()) as { data?: Media[]; paging?: { next?: string } };
     data.push(...(page.data ?? []));
     next = page.paging?.next;
+  }
+
+  // TEMP diagnostics (remove before merge): what Instagram returned for BTS-looking posts.
+  if (debug) {
+    return Response.json({
+      raw: data.length,
+      pagingStoppedEarly: Boolean(next),
+      ms: Date.now() - started,
+      types: data.reduce((a: Record<string, number>, m) => ({ ...a, [m.media_type]: (a[m.media_type] || 0) + 1 }), {}),
+      noImage: data.filter((m) => !(m.media_type === "VIDEO" ? m.thumbnail_url : m.media_type === "CAROUSEL_ALBUM" ? albumImage(m) : m.media_url)).map((m) => ({ type: m.media_type, link: m.permalink, cap: (m.caption ?? "").slice(-120) })),
+      btsLike: data.filter((m) => /bts|behind/i.test(m.caption ?? "")).map((m) => ({ type: m.media_type, media: Boolean(m.media_url), thumb: Boolean(m.thumbnail_url), link: m.permalink, cap: (m.caption ?? "").slice(-120) })),
+    }, { headers: { "Cache-Control": "no-store" } });
   }
 
   const posts = data
