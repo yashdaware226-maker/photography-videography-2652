@@ -1,2 +1,6 @@
 [build]
   publish = "public"
+
+# Let Netlify's image CDN resize Instagram photos (see igThumb in main.js / feeds.js).
+[images]
+  remote_images = ["https://[a-z0-9.-]+\\.cdninstagram\\.com/.*", "https://[a-z0-9.-]+\\.fbcdn\\.net/.*"]

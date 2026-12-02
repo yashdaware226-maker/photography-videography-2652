@@ -1,32 +1,8 @@
 import type { Config } from "@netlify/functions";
-import { getStore } from "@netlify/blobs";
-import { getToken } from "../lib/instagram.mts";
+import { fetchPosts, savedPosts, savePosts } from "../lib/feed.mts";
 
-type Media = {
-  id: string;
-  caption?: string;
-  media_type: "IMAGE" | "VIDEO" | "CAROUSEL_ALBUM";
-  media_url?: string;
-  thumbnail_url?: string;
-  permalink: string;
-  children?: { data?: { media_type: string; media_url?: string; thumbnail_url?: string }[] };
-};
-
-// Carousel posts: use the first photo inside the album (the album's own media_url
-// can be a video file when the first slide is a video).
-const albumImage = (m: Media) => {
-  const kids = m.children?.data ?? [];
-  const photo = kids.find((k) => k.media_type === "IMAGE")?.media_url;
-  return photo ?? kids[0]?.thumbnail_url ?? m.media_url;
-};
-
-// Last good feed, kept in Blobs so the site still shows real work if Instagram
-// errors or is slow (instead of falling back to the sample stock photos).
-const lastGood = async () => {
-  try { return ((await getStore("instagram").get("last-feed", { type: "json" })) as { posts?: unknown[] } | null)?.posts ?? []; } catch { return []; }
-};
 const fromBackup = async (error: string) => {
-  const posts = await lastGood();
+  const posts = await savedPosts();
   return Response.json({ posts, error, backup: true }, { status: posts.length ? 200 : 502, headers: { "Cache-Control": "no-store" } });
 };
 
@@ -40,53 +16,20 @@ export default async () => {
 };
 
 const live = async () => {
-  const token = await getToken();
-  if (!token) return fromBackup("No INSTAGRAM_ACCESS_TOKEN set");
-
-  // Fetch every post (page through the API), capped as a safety limit.
-  const MAX_POSTS = 500;
-  const data: Media[] = [];
-  // Instagram-login tokens (IGAA…) use graph.instagram.com/me; Meta business /
-  // system-user tokens (EA…) use graph.facebook.com with the Instagram account ID.
-  const igUserId = Netlify.env.get("INSTAGRAM_USER_ID") || "17841404534216952";
-  const first = token.startsWith("EA")
-    ? new URL(`https://graph.facebook.com/v23.0/${igUserId}/media`)
-    : new URL("https://graph.instagram.com/me/media");
-  first.searchParams.set("fields", "id,caption,media_type,media_url,thumbnail_url,permalink,children{media_type,media_url,thumbnail_url}");
-  first.searchParams.set("limit", "50");
-  first.searchParams.set("access_token", token);
-  let next: string | undefined = first.toString();
-
   // Stay well inside Netlify's function time limit: stop paging after ~6s.
-  const started = Date.now();
-  while (next && data.length < MAX_POSTS && (data.length === 0 || Date.now() - started < 6000)) {
-    const res = await fetch(next, { signal: AbortSignal.timeout(7000) });
-    if (!res.ok) {
-      const body = await res.text();
-      console.error("Instagram API error", res.status, body);
-      if (data.length) break;
-      let error = `Instagram API ${res.status}`;
-      try { error += ": " + (JSON.parse(body)?.error?.message ?? ""); } catch {}
-      return fromBackup(error);
-    }
-    const page = (await res.json()) as { data?: Media[]; paging?: { next?: string } };
-    data.push(...(page.data ?? []));
-    next = page.paging?.next;
+  const { posts: fresh, complete, error } = await fetchPosts(6000);
+  if (error) return fromBackup(error);
+  if (!fresh.length) return fromBackup("Instagram returned no posts");
+
+  let posts = fresh;
+  if (complete) {
+    await savePosts(posts);
+  } else {
+    // Ran out of time: newest posts come from Instagram now, older ones from the last
+    // full sync (instagram-sync runs hourly), so old #bts / #drone posts never drop off.
+    const seen = new Set(fresh.map((p) => p.id));
+    posts = [...fresh, ...(await savedPosts()).filter((p) => !seen.has(p.id))];
   }
-
-  const posts = data
-    .map((m) => ({
-      id: m.id,
-      caption: m.caption ?? "",
-      image: m.media_type === "VIDEO" ? m.thumbnail_url : m.media_type === "CAROUSEL_ALBUM" ? albumImage(m) : m.media_url,
-      video: m.media_type === "VIDEO",
-      videoUrl: m.media_type === "VIDEO" ? m.media_url : undefined,
-      permalink: m.permalink,
-    }))
-    .filter((p) => p.image);
-
-  if (!posts.length) return fromBackup("Instagram returned no posts");
-  try { await getStore("instagram").setJSON("last-feed", { posts, savedAt: new Date().toISOString() }); } catch (e) { console.error("Could not save backup feed", e); }
 
   return Response.json(
     { posts },

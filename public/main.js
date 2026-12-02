@@ -1,3 +1,13 @@
+// Instagram photos come full size (1080px+) but show as small tiles: ask Netlify's
+// image CDN for a resized copy. If that ever fails, the <img> falls back to the original.
+window.igThumb = window.igThumb || ((u, w) => (u ? `/.netlify/images?url=${encodeURIComponent(u)}&w=${w}&q=75` : u));
+if (!window.__igThumbFallback) {
+  window.__igThumbFallback = true;
+  document.addEventListener("error", (e) => {
+    const el = e.target;
+    if (el.tagName === "IMG" && el.dataset.orig && el.getAttribute("src") !== el.dataset.orig) el.src = el.dataset.orig;
+  }, true);
+}
 (() => {
   // Nav: scrolled state + mobile menu
   const nav = document.querySelector(".nav");
@@ -141,7 +151,7 @@
   setTimeout(reveal, 8000);
   const renderWork = ({ posts }) => {
       const shoots = (posts || [])
-        .filter((p) => !p.video && !/#bts\b/i.test(p.caption))
+        .filter((p) => !p.video && !/(?:^|[\s#])(?:bts|behindthescenes)\b/i.test(p.caption))
         .map((p) => ({ ...p, cat: CATS.find(([, re]) => re.test(p.caption)) }))
         .filter((p) => p.cat);
       if (!shoots.length) return;
@@ -150,7 +160,7 @@
         const title = (p.caption.split("\n")[0].replace(/#\S+/g, "").trim() || "On Instagram").slice(0, 60);
         const rot = /#ccf\b/i.test(p.caption) ? " tile--rot" : "";
         return `<figure class="tile tile--ig${rot} ${LAYOUT[i % LAYOUT.length]}" data-cat="${cat ? cat[0] : "other"}" data-permalink="${esc(p.permalink)}">
-          <img loading="lazy" src="${esc(p.image)}" alt="${esc(title)} — Instagram post by The Cre8ive YD" />
+          <img loading="lazy" decoding="async" src="${esc(igThumb(p.image, 640))}" data-orig="${esc(p.image)}" alt="${esc(title)} — Instagram post by The Cre8ive YD" />
           ${p.video ? '<i class="tile__play" aria-hidden="true">▶</i>' : ""}
           <figcaption>${esc(title)} · <span>${cat ? cat[2] : "Instagram"}</span></figcaption>
         </figure>`;

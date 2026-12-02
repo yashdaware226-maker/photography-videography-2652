@@ -1,4 +1,15 @@
-// Drone (#drone) and Behind-the-scenes (#bts) feeds from Instagram.
+// Drone (#drone) and Behind-the-scenes feeds from Instagram.
+// BTS matches "#bts", a plain "BTS"/"bts" word, or #behindthescenes in the caption.
+// Instagram photos come full size (1080px+) but show as small tiles: ask Netlify's
+// image CDN for a resized copy. If that ever fails, the <img> falls back to the original.
+window.igThumb = window.igThumb || ((u, w) => (u ? `/.netlify/images?url=${encodeURIComponent(u)}&w=${w}&q=75` : u));
+if (!window.__igThumbFallback) {
+  window.__igThumbFallback = true;
+  document.addEventListener("error", (e) => {
+    const el = e.target;
+    if (el.tagName === "IMG" && el.dataset.orig && el.getAttribute("src") !== el.dataset.orig) el.src = el.dataset.orig;
+  }, true);
+}
 (() => {
   const feed = window.igFeed || fetch("/api/instagram").then((r) => (r.ok ? r.json() : { posts: [] })).catch(() => ({ posts: [] }));
   const esc = (s) => (s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -42,8 +53,8 @@
     grid.innerHTML = posts.slice(0, max).map((p, i) => `
       <button class="clip${ROTATED.test(p.caption) ? " clip--rot" : ""}" data-i="${i}" aria-label="${esc(clean(p.caption) || "Open post")}">
         ${p.videoUrl
-          ? `<video muted autoplay loop playsinline preload="metadata" poster="${esc(p.image)}" src="${esc(p.videoUrl)}"></video><i class="clip__play" aria-hidden="true">▶</i>`
-          : `<img loading="lazy" src="${esc(p.image)}" alt="" />`}
+          ? `<video muted loop playsinline preload="none" poster="${esc(igThumb(p.image, 480))}" src="${esc(p.videoUrl)}"></video><i class="clip__play" aria-hidden="true">▶</i>`
+          : `<img loading="lazy" decoding="async" src="${esc(igThumb(p.image, 480))}" data-orig="${esc(p.image)}" alt="" />`}
         ${clean(p.caption) ? `<span class="clip__cap">${esc(clean(p.caption))}</span>` : ""}
       </button>`).join("");
     grid.querySelectorAll("video").forEach((v) => v.setAttribute("muted", ""));
@@ -53,7 +64,7 @@
   };
 
   feed.then(({ posts = [] }) => {
-    const bts = posts.filter((p) => /#bts\b/i.test(p.caption));
+    const bts = posts.filter((p) => /(?:^|[\s#])(?:bts|behindthescenes)\b/i.test(p.caption));
     const drone = posts.filter((p) => /#drone\b/i.test(p.caption));
     render(document.getElementById("bts"), document.querySelector(".bts__grid"), bts, 12);
     document.querySelectorAll("[data-feed='drone']").forEach((g) => render(g.closest(".drone__feed, .dpage__feed"), g, drone, +(g.dataset.max || 12)));
