@@ -434,6 +434,8 @@ section { position: relative; }
 .bts__lede { max-width: 34rem; margin: 1rem 0 0; }
 .bts .feed-grid, .bts__grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(.5rem, 1vw, .9rem); }
 .bts .clip { aspect-ratio: 9 / 16; }
+.clip[hidden] { display: none; }
+.feed-more { display: flex; width: fit-content; margin: clamp(1.2rem, 3vw, 2rem) auto 0; }
 
 /* Drone page */
 .dpage__hero { min-height: 88svh; }

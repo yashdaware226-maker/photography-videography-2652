@@ -41,17 +41,20 @@ if (!window.__igThumbFallback) {
 
   // Muted previews only play while visible, to save data on phones.
   // Each grid starts all its clips together when it scrolls into view, and pauses them when it leaves.
+  // Clips still hidden behind "Show more" are skipped.
   const playAll = (grid, on) => grid.querySelectorAll("video").forEach((v) => {
     v.muted = true;
+    if (v.closest(".clip")?.hidden) return v.pause();
     if (on) v.play().catch(() => {}); else v.pause();
   });
   const gio = new IntersectionObserver((entries) =>
     entries.forEach((e) => playAll(e.target, e.isIntersecting)), { threshold: 0.05 });
 
-  const render = (wrap, grid, posts, max) => {
+  // max = how many to load; step = how many show at first, then per "Show more" click.
+  const render = (wrap, grid, posts, max, step = max) => {
     if (!wrap || !grid || !posts.length) return;
     grid.innerHTML = posts.slice(0, max).map((p, i) => `
-      <button class="clip${ROTATED.test(p.caption) ? " clip--rot" : ""}" data-i="${i}" aria-label="${esc(clean(p.caption) || "Open post")}">
+      <button class="clip${ROTATED.test(p.caption) ? " clip--rot" : ""}" data-i="${i}"${i >= step ? " hidden" : ""} aria-label="${esc(clean(p.caption) || "Open post")}">
         ${p.videoUrl
           ? `<video muted loop playsinline preload="none" poster="${esc(igThumb(p.image, 480))}" src="${esc(p.videoUrl)}"></video><i class="clip__play" aria-hidden="true">▶</i>`
           : `<img loading="lazy" decoding="async" src="${esc(igThumb(p.image, 480))}" data-orig="${esc(p.image)}" alt="" />`}
@@ -60,13 +63,26 @@ if (!window.__igThumbFallback) {
     grid.querySelectorAll("video").forEach((v) => v.setAttribute("muted", ""));
     gio.observe(grid);
     grid.addEventListener("click", (e) => { const c = e.target.closest(".clip"); if (c) open(posts[+c.dataset.i]); });
+    if (grid.querySelector(".clip[hidden]")) {
+      const more = document.createElement("button");
+      more.type = "button";
+      more.className = "btn btn--ghost feed-more";
+      more.textContent = "Show more";
+      more.addEventListener("click", () => {
+        [...grid.querySelectorAll(".clip[hidden]")].slice(0, step).forEach((c) => { c.hidden = false; });
+        if (!grid.querySelector(".clip[hidden]")) more.remove();
+        playAll(grid, true);
+      });
+      grid.after(more);
+    }
     wrap.hidden = false;
   };
 
   feed.then(({ posts = [] }) => {
     const bts = posts.filter((p) => /(?:^|[\s#])(?:bts|behindthescenes)\b/i.test(p.caption));
     const drone = posts.filter((p) => /#drone\b/i.test(p.caption));
-    render(document.getElementById("bts"), document.querySelector(".bts__grid"), bts, 12);
+    // Every #bts post goes in; 12 show at first, the rest behind "Show more".
+    render(document.getElementById("bts"), document.querySelector(".bts__grid"), bts, Infinity, 12);
     document.querySelectorAll("[data-feed='drone']").forEach((g) => render(g.closest(".drone__feed, .dpage__feed"), g, drone, +(g.dataset.max || 12)));
   });
 })();
