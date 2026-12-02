@@ -55,7 +55,7 @@ const live = async (debug = false) => {
   first.searchParams.set("fields", "id,caption,media_type,media_url,thumbnail_url,permalink,children{media_type,media_url,thumbnail_url}");
   first.searchParams.set("limit", "50");
   first.searchParams.set("access_token", token);
-  let next: string | undefined = first.toString();
+  let next: string | undefined = debug ? undefined : first.toString();
 
   // Stay well inside Netlify's function time limit: stop paging after ~6s.
   const started = Date.now();
@@ -76,6 +76,27 @@ const live = async (debug = false) => {
 
   // TEMP diagnostics (remove before merge): what Instagram returned for BTS-looking posts.
   if (debug) {
+    // Full scan with light fields only, so it is quick.
+    const all: Media[] = [];
+    const u = new URL(first.toString());
+    u.searchParams.set("fields", "id,caption,media_type,permalink,timestamp,is_shared_to_feed");
+    u.searchParams.set("limit", "100");
+    let n: string | undefined = u.toString();
+    const t0 = Date.now();
+    while (n && Date.now() - t0 < 20000) {
+      const r = await fetch(n);
+      if (!r.ok) { return Response.json({ error: r.status, body: await r.text() }); }
+      const pg = (await r.json()) as { data?: Media[]; paging?: { next?: string } };
+      all.push(...(pg.data ?? []));
+      n = pg.paging?.next;
+    }
+    return Response.json({
+      fullScan: all.length, fullScanDone: !n, fullMs: Date.now() - t0,
+      bts: all.filter((m) => /bts|behind/i.test(m.caption ?? "")).map((m) => ({ ...m, caption: (m.caption ?? "").slice(-150) })),
+      oldest: all.slice(-2),
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
+  if (false) {
     return Response.json({
       raw: data.length,
       pagingStoppedEarly: Boolean(next),
