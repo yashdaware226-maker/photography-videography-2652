@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Manrope:wght@300..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="preload" href="/api/instagram" as="fetch" crossorigin="anonymous" />
 </head>
 <body>
   <div class="grain" aria-hidden="true"></div>
@@ -113,18 +114,15 @@
         <button data-filter="event" role="tab" aria-selected="false">Birthdays</button>
       </div>
     </div>
-    <div class="grid">
-      <figure class="tile tile--tall" data-cat="wedding"><img loading="lazy" src="https://images.unsplash.com/photo-1460978812857-470ed1c77af0?w=900&q=75&auto=format&fit=crop" alt="Black and white photo of a couple kissing under a veil" /><figcaption>The Veil · <span>Wedding</span></figcaption></figure>
-      <figure class="tile" data-cat="wedding"><img loading="lazy" src="https://images.unsplash.com/photo-1583939003579-730e3918a45a?w=900&q=75&auto=format&fit=crop" alt="Couple kissing as guests throw petals" /><figcaption>Petal Shower · <span>Wedding</span></figcaption></figure>
-      <figure class="tile" data-cat="event"><img loading="lazy" src="https://images.unsplash.com/photo-1469371670807-013ccf25f16a?w=900&q=75&auto=format&fit=crop" alt="Outdoor ceremony aisle lined with flowers" /><figcaption>The Aisle · <span>Décor</span></figcaption></figure>
-      <figure class="tile tile--wide" data-cat="prewedding"><img loading="lazy" src="https://images.unsplash.com/photo-1532712938310-34cb3982ef74?w=1400&q=75&auto=format&fit=crop" alt="Couple walking across hills at dusk" /><figcaption>Hilltop Dusk · <span>Pre-wedding</span></figcaption></figure>
-      <figure class="tile" data-cat="wedding"><img loading="lazy" src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?w=900&q=75&auto=format&fit=crop" alt="Close-up of couple's hands with wedding rings" /><figcaption>Rings · <span>Details</span></figcaption></figure>
-      <figure class="tile tile--tall" data-cat="prewedding"><img loading="lazy" src="https://images.unsplash.com/photo-1591604466107-ec97de577aff?w=900&q=75&auto=format&fit=crop" alt="Smiling couple by a lake at golden hour" /><figcaption>Golden Hour · <span>Pre-wedding</span></figcaption></figure>
-      <figure class="tile" data-cat="event"><img loading="lazy" src="https://images.unsplash.com/photo-1511285560929-80b456fea0bc?w=900&q=75&auto=format&fit=crop" alt="Couple celebrating with red balloons by a pool" /><figcaption>Celebration · <span>Event</span></figcaption></figure>
-      <figure class="tile" data-cat="wedding"><img loading="lazy" src="https://images.unsplash.com/photo-1519741497674-611481863552?w=900&q=75&auto=format&fit=crop" alt="Moody backlit bridal bouquet" /><figcaption>The Bouquet · <span>Wedding</span></figcaption></figure>
-      <figure class="tile" data-cat="prewedding"><img loading="lazy" src="https://images.unsplash.com/photo-1520854221256-17451cc331bf?w=900&q=75&auto=format&fit=crop" alt="Couple holding hands with shadows on grass" /><figcaption>Shadows · <span>Pre-wedding</span></figcaption></figure>
-      <figure class="tile" data-cat="event"><img loading="lazy" src="https://images.unsplash.com/photo-1522673607200-164d1b6ce486?w=900&q=75&auto=format&fit=crop" alt="Two decorated chairs on a lawn" /><figcaption>Mr &amp; Mrs · <span>Décor</span></figcaption></figure>
-      <figure class="tile tile--wide" data-cat="wedding"><img loading="lazy" src="https://images.unsplash.com/photo-1606216794074-735e91aa2c92?w=1400&q=75&auto=format&fit=crop" alt="Couple laughing under palm trees" /><figcaption>Under the Palms · <span>Wedding</span></figcaption></figure>
+    <div class="grid" aria-busy="true">
+      <div class="tile tile--skel" aria-hidden="true"></div>
+      <div class="tile tile--skel" aria-hidden="true"></div>
+      <div class="tile tile--skel" aria-hidden="true"></div>
+      <div class="tile tile--skel" aria-hidden="true"></div>
+      <div class="tile tile--skel" aria-hidden="true"></div>
+      <div class="tile tile--skel" aria-hidden="true"></div>
+      <div class="tile tile--skel" aria-hidden="true"></div>
+      <div class="tile tile--skel" aria-hidden="true"></div>
     </div>
     <div class="work__more">
       <a class="btn btn--ghost" href="https://www.instagram.com/the_cre8ive_yd/" target="_blank" rel="noopener">Follow @the_cre8ive_yd on Instagram</a>

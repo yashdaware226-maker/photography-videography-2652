@@ -62,7 +62,7 @@ if (!window.__igThumbFallback) {
   const filterBtns = document.querySelectorAll(".filters button");
   let activeFilter = "all";
   const applyFilter = () =>
-    grid.querySelectorAll(".tile").forEach((t) => t.classList.toggle("is-hidden", activeFilter !== "all" && t.dataset.cat !== activeFilter));
+    grid.querySelectorAll(".tile:not(.tile--skel)").forEach((t) => t.classList.toggle("is-hidden", activeFilter !== "all" && t.dataset.cat !== activeFilter));
   filterBtns.forEach((btn) =>
     btn.addEventListener("click", () => {
       filterBtns.forEach((b) => { b.classList.toggle("is-active", b === btn); b.setAttribute("aria-selected", b === btn); });
@@ -110,7 +110,7 @@ if (!window.__igThumbFallback) {
   let fitQueued = false;
   const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitGrid(); }); } };
   const prepTiles = () => {
-    grid.querySelectorAll(".tile").forEach((t) => {
+    grid.querySelectorAll(".tile:not(.tile--skel)").forEach((t) => {
       t.tabIndex = 0;
       const img = t.querySelector("img");
       if (img && !img.complete) img.addEventListener("load", queueFit, { once: true });
@@ -119,12 +119,12 @@ if (!window.__igThumbFallback) {
   };
   prepTiles();
   window.addEventListener("resize", queueFit);
-  grid.addEventListener("click", (e) => { const t = e.target.closest(".tile"); if (t) openTile(t); });
+  grid.addEventListener("click", (e) => { const t = e.target.closest(".tile:not(.tile--skel)"); if (t) openTile(t); });
   grid.addEventListener("keydown", (e) => { const t = e.target.closest(".tile"); if (t && e.key === "Enter") openTile(t); });
   lb.addEventListener("click", (e) => { if (e.target !== lbImg && e.target !== lbLink) closeLb(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !lb.hidden) closeLb(); });
 
-  // Instagram feed: replace the sample frames with the latest posts when available
+  // Instagram feed: replace the placeholder boxes with the latest posts when available
   // Only shoot photo posts appear in Work (no reels/videos): captions must mention one of these.
   const CATS = [
     ["prewedding", /pre[\s-]?wedd?ing|prewed|couple ?shoot/i, "Pre-wedding"],
@@ -145,10 +145,13 @@ if (!window.__igThumbFallback) {
       if (d.posts && d.posts.length) { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ posts: d.posts })); } catch {} return d; }
       return cached && cached.posts ? cached : d;
     });
-  // Hide the sample photos while the real feed loads; show them only if it fails.
-  grid.classList.add("grid--loading");
-  const reveal = () => grid.classList.remove("grid--loading");
-  setTimeout(reveal, 8000);
+  // Plain placeholder boxes sit in the HTML until the real photos are ready.
+  // If the feed fails, swap them for a short note (the Instagram button is right below).
+  const reveal = () => {
+    grid.removeAttribute("aria-busy");
+    if (!grid.querySelector(".tile--skel")) return;
+    grid.innerHTML = '<p class="grid__note">Photos are taking a break. See our latest work on Instagram.</p>';
+  };
   const renderWork = ({ posts }) => {
       const shoots = (posts || [])
         .filter((p) => !p.video && !/(?:^|[\s#])(?:bts|behindthescenes)\b/i.test(p.caption))
