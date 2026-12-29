@@ -601,6 +601,11 @@ section { position: relative; }
   .hero__media::after { background: linear-gradient(180deg, rgba(13,12,10,.55) 0%, rgba(13,12,10,.18) 28%, rgba(13,12,10,0) 45%, rgba(13,12,10,0) 68%, var(--ink) 97%); }
   .viewfinder { top: 5.25rem; bottom: auto; height: calc(var(--hero-ph) - 9rem); }
 }
+@media (max-width: 600px) {
+  /* /drone shares .hero but has its photo in the page flow, so undo the homepage's top space and frame height */
+  .dpage__hero { min-height: 0; padding-top: 0; }
+  .dpage__hero .hero__media { height: auto; }
+}
 @keyframes heroZoomM { to { transform: scale(1); } }
 
 /* Work grid: each tile takes the photo's own shape (no awkward crops). */
